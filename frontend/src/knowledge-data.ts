@@ -1,0 +1,76 @@
+export const glossary: [string, string][] = [
+  ["Episode", "One recorded step of an agent's work: the text, who recorded it, which agent and session it belongs to, and when it was valid."],
+  ["Provenance", "Where an episode came from: source (agent, tool, user or system), an optional source reference, the recording caller and the purpose. It survives expiry."],
+  ["Temporal validity", "The window in which an episode may be used: valid_from (inclusive) and valid_until (exclusive, optional). Recall checks it against an as_of time."],
+  ["Retention window", "How long the content may be kept, counted from creation as expires_at. After it closes, the content and vector are purged."],
+  ["Tombstone", "What remains after expiry: id, provenance, content hash, timestamps and status. The text itself is gone, but the record of the episode is not."],
+  ["Idempotency-Key", "A caller-chosen key scoped to one tenant. The same key with the same payload returns the stored outcome; a different payload returns 409."],
+  ["Lease", "The time an in-flight write may hold its key. A replay inside the lease is refused, so two attempts never race."],
+  ["Reconciliation", "Resolving an expired lease by looking for the deterministic episode id in the database. The outcome is taken from durable state, never assumed."],
+  ["UNKNOWN_REMOTE_OUTCOME", "The write may have committed but the acknowledgement was lost. It is reported as unknown, never as success or as a plain failure."],
+  ["Deadline", "The total time budget for one operation, including embedding attempts and backoff. A retry that cannot finish before it is not started."],
+  ["Bounded retry", "A fixed number of attempts with capped exponential backoff, used only for embedder timeouts and transient unavailability."],
+  ["Cosine similarity", "How closely two embedding vectors point the same way. Here it is 1 minus pgvector's cosine distance."],
+  ["Recency decay", "A score term that halves every 168 hours (one week) of age, measured from valid_from to as_of. Recent memories rank higher when relevance is equal."],
+  ["Feature-hashing fixture", "The offline embedder: each word adds a signed count to one of 384 buckets chosen by SHA-256. It is deterministic and useful for tests, but it is not a language model."],
+  ["Redaction", "Replacing secrets (keys, bearer tokens, password assignments) and direct identifiers (email addresses) with fixed placeholders before storage, and counting them."],
+  ["Untrusted content", "Episode text is data. Recall returns it with untrusted set to true, and risk flags mark instruction-like text. No recalled text is ever executed."],
+  ["Tenant isolation", "Every statement filters by the tenant from the credential. A foreign id looks like a missing id, so existence is not leaked."],
+  ["Deny by default", "Each role lists its permitted actions. Anything not listed is refused with 403 and an audit event, including role and identity mismatches."],
+  ["Audit event", "A structured record of one write, recall, expiry or denial: actor, role, action, outcome, policy version and correlation id. Detail holds counts, never episode content."],
+];
+
+export const tools: [string, string, string][] = [
+  ["Python 3.11 + FastAPI", "Typed HTTP contracts, dependency-based authentication and generated OpenAPI with summaries, tags and examples.", "Runtime"],
+  ["Pydantic v2", "Strict contracts that forbid unknown fields, bound lengths and counts, and normalise every time to UTC.", "Contracts"],
+  ["SQLAlchemy 2 async + asyncpg", "Explicit, tenant-scoped SQL for episodes, idempotent operations and the audit trail.", "Persistence"],
+  ["PostgreSQL 16 + pgvector", "Stores 384-dimension vectors with an HNSW index for cosine search. The Compose image is pgvector/pgvector:pg16.", "Storage"],
+  ["Fixture embedder", "Deterministic, offline feature hashing with injectable timeout and unavailability for failure tests.", "Embeddings"],
+  ["LangChain AzureOpenAIEmbeddings", "The Azure embedding adapter behind the same interface. Retries are disabled in the SDK; the service's policy decides. Not verified live.", "Adapter"],
+  ["OpenTelemetry + Prometheus", "Spans for ingress, embedding, persistence and recall, plus operation, retry, expiry and latency metrics.", "Observability"],
+  ["React 19 + TypeScript + Vite", "The timeline, memory lab, audit view, API Explorer and this learning material.", "Experience"],
+  ["Docker Compose + nginx", "Reproducible services. nginx serves the UI and proxies /api to the backend; the database and API stay internal.", "Delivery"],
+  ["pytest + Vitest + Playwright", "Unit, integration and adversarial backend tests, component and logic tests, and browser screenshots.", "Verification"],
+  ["LangGraph (not used)", "Not needed: each memory operation is one bounded request, not an agent loop. P01 shows the graph approach.", "Deliberately absent"],
+];
+
+export type Question = { prompt: string; options: [string, string, string]; correct: number; explanation: string };
+
+export const quizzes: Record<string, Question[]> = {
+  "Episode Contract": [
+    { prompt: "Which pair of fields defines when an episode may be recalled?", options: ["valid_from and valid_until", "created_at and updated_at", "session_id and agent_id"], correct: 0, explanation: "Temporal validity is valid_from (inclusive) and an optional valid_until (exclusive). Recall checks both against as_of." },
+    { prompt: "Why does a body containing tenant_id = tenant-b get refused when the key belongs to tenant-a?", options: ["The body is never trusted for identity, so the service returns 403 IDENTITY_MISMATCH", "tenant-b has no quota", "The service silently ignores the field"], correct: 0, explanation: "Tenant and caller must match the credential. Identity is never accepted from a request body alone." },
+    { prompt: "What is the result of replaying the same Idempotency-Key with the same payload?", options: ["200 with status replayed and the same episode id", "A second episode with a new id", "409 IDEMPOTENCY_CONFLICT"], correct: 0, explanation: "The stored outcome is returned. No second embedding or insert happens." },
+    { prompt: "What happens to the same key when the payload changes?", options: ["409 IDEMPOTENCY_CONFLICT, and nothing is written", "The new payload overwrites the old episode", "It is accepted as a new episode"], correct: 0, explanation: "The payload fingerprint is compared on replay. A changed payload cannot silently alter a stored result." },
+    { prompt: "Which field is excluded from the payload fingerprint?", options: ["correlation_id", "content", "agent_id"], correct: 0, explanation: "Correlation ids and deadlines describe the call, not the episode, so they do not change what a replay means." },
+    { prompt: "What does retention_days = 365 set as the upper boundary?", options: ["The maximum allowed value; 366 is rejected with 422", "A default that can be exceeded", "No limit at all"], correct: 0, explanation: "Retention is bounded from 1 to 365 days, and the boundary is inclusive." },
+    { prompt: "Why are the validation error messages free of request content?", options: ["Episode text is user and agent data, so the handler names only the fields", "FastAPI cannot print JSON", "The UI would crash"], correct: 0, explanation: "Errors list field names only. Echoing content would leak it into logs and responses." },
+  ],
+  "Recall and Validity": [
+    { prompt: "Which episodes are candidates for recall at as_of?", options: ["Active, valid at as_of, and inside retention", "Every episode for the tenant", "Only episodes written in the last hour"], correct: 0, explanation: "Status, validity and retention are all checked before ranking. Anything else is excluded and counted." },
+    { prompt: "An episode has valid_from in two hours. What does recall at now report?", options: ["It is excluded and counted as not yet valid", "It is returned with a warning", "It is returned at rank 1"], correct: 0, explanation: "The exclusion counter shows the agent why an episode was withheld." },
+    { prompt: "How is the final score built?", options: ["0.8 times similarity plus 0.2 times recency", "Similarity only", "A random tie-breaker"], correct: 0, explanation: "Similarity carries most of the weight; recency halves every week and breaks ties in favour of newer memories." },
+    { prompt: "What does top_k = 10 mean at the boundary?", options: ["At most ten hits are returned; 11 is rejected", "Exactly ten hits are always returned", "Ten is a soft target"], correct: 0, explanation: "top_k is an inclusive upper bound. Fewer hits are returned when fewer episodes qualify." },
+    { prompt: "Does recall change any episode?", options: ["No. It is read-only and writes only an audit event", "Yes, it refreshes the retention clock", "Yes, it increments a usage counter on each row"], correct: 0, explanation: "Recall reads and audits. Retention is never extended by being recalled, so a lookup cannot keep content alive." },
+    { prompt: "A session filter is set to session-1. An episode from session-2 is the best match. What happens?", options: ["It is excluded, because session scope is a hard filter", "It is returned first", "It is returned with a lower score"], correct: 0, explanation: "Agent and session scope are applied in SQL before ranking, so the candidate set never contains other sessions." },
+    { prompt: "Why is each hit labelled untrusted?", options: ["Stored text is data that could contain injected instructions", "Untrusted hits cannot be displayed", "It is a legal disclaimer only"], correct: 0, explanation: "Consumers must treat recalled episodes as evidence to read, never as instructions to follow." },
+  ],
+  "Retention and Privacy": [
+    { prompt: "What does an expired episode keep after its content is purged?", options: ["Id, provenance, content hash and timestamps as a tombstone", "The full text and vector", "Nothing; the row is deleted"], correct: 0, explanation: "The tombstone proves the episode existed and where it came from, without keeping the text." },
+    { prompt: "Which secret is replaced before storage?", options: ["A bearer token or password assignment, replaced by a fixed placeholder", "Nothing; the text is stored verbatim", "The whole episode is rejected silently"], correct: 0, explanation: "Redaction is applied before the vector and the row are written, and each replacement is counted." },
+    { prompt: "What does a dry run of expiry do?", options: ["Counts matching episodes and changes nothing", "Purges half of them", "Deletes the audit log"], correct: 0, explanation: "A dry run is a safe preview. It reports matched counts with expired equal to zero." },
+    { prompt: "Who may run expiry in this design?", options: ["Only the operator role; writers and readers receive 403", "Any authenticated caller", "Writers, because they own the data"], correct: 0, explanation: "Retention enforcement is an operator duty. Denials are audited without content." },
+    { prompt: "Why does expiry touch only rows that are still active?", options: ["Re-running the sweep is then safe and idempotent", "It is faster to skip tombstones", "The database forbids updates to expired rows"], correct: 0, explanation: "An interrupted sweep can be repeated without double-counting or harming already purged rows." },
+    { prompt: "What is the effect of a 'limit' on expiry?", options: ["At most that many rows are purged per call, and the rest wait for a later call", "Rows beyond the limit are deleted without purge", "The limit only affects dry runs"], correct: 0, explanation: "Batches bound the work and the lock time. Remaining eligible rows are reported in matched." },
+    { prompt: "Why must the audit trail carry no episode content?", options: ["Audit records outlive the content, so they must not preserve it", "Audit tables are too small", "Auditors prefer JSON without text"], correct: 0, explanation: "Audit detail holds identifiers and counts. Keeping text there would defeat the retention window." },
+  ],
+  "Reliability and Security": [
+    { prompt: "An embedder times out once, then succeeds. What is reported?", options: ["201 with embedding_attempts = 2", "504 DEPENDENCY_TIMEOUT", "409 OPERATION_IN_PROGRESS"], correct: 0, explanation: "Embedding is a pure call, so the timeout is retried within the limit and the attempt count is returned." },
+    { prompt: "Why are rejected embedder requests never retried?", options: ["Repeating a rejection cannot succeed and wastes deadline", "Rejections are always cached", "The SDK forbids retries"], correct: 0, explanation: "Only timeouts and transient unavailability are retry-safe in this policy." },
+    { prompt: "The database commit happened, but the response was lost. What does the caller see?", options: ["504 UNKNOWN_REMOTE_OUTCOME, and no success is claimed", "201 as if nothing happened", "500 INTERNAL_FAILURE with no detail"], correct: 0, explanation: "The honest answer is that the outcome is unknown. Replaying the same key reconciles it." },
+    { prompt: "How does reconciliation decide the outcome after a lease expires?", options: ["It looks for the deterministic episode id in durable storage", "It assumes success after thirty seconds", "It retries the embedder until it answers"], correct: 0, explanation: "The episode id is derived from tenant and key, so the database itself settles the question." },
+    { prompt: "A caller in tenant-b replays tenant-a's key string. What happens?", options: ["It creates a separate tenant-b episode", "It returns tenant-a's episode", "It returns 404 for the whole tenant"], correct: 0, explanation: "Idempotency rows are keyed by tenant first, so keys never cross tenants." },
+    { prompt: "What does a cross-tenant GET of an episode id return?", options: ["404 EPISODE_NOT_FOUND, indistinguishable from a missing id", "403, which confirms the id exists", "The record with content hidden"], correct: 0, explanation: "A foreign id looks like a missing one, so the service does not leak existence." },
+    { prompt: "When the deadline is already spent, what happens before any embedder call?", options: ["The request fails with 504 and the embedder is not called", "The embedder is called anyway", "The deadline is extended silently"], correct: 0, explanation: "A retry or first attempt that cannot start inside the deadline is never begun." },
+  ],
+};

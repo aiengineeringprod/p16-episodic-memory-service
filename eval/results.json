@@ -1,0 +1,31 @@
+{
+  "run_at": "2026-12-03T10:45:47+00:00",
+  "workload": {
+    "writes": 300,
+    "recalls": 300,
+    "concurrency": 8,
+    "embedder": "fixture (offline, deterministic)",
+    "api": "http://127.0.0.1:8216",
+    "database": "PostgreSQL 18 + pgvector 0.8.7, native, single node",
+    "machine": "local macOS workstation, shared with other workloads"
+  },
+  "write": {
+    "count": 300,
+    "failures": 0,
+    "p50_ms": 20.79,
+    "p95_ms": 48.56,
+    "p99_ms": 73.42,
+    "mean_ms": 24.95,
+    "throughput_per_s": 309.4
+  },
+  "recall": {
+    "count": 300,
+    "failures": 0,
+    "p50_ms": 26.32,
+    "p95_ms": 46.82,
+    "p99_ms": 54.14,
+    "mean_ms": 29.07,
+    "throughput_per_s": 273.5
+  },
+  "note": "Client-observed latency with a shared workstation. Not a production capacity claim."
+}
