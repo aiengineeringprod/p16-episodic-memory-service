@@ -8,13 +8,14 @@ import { apiCall, ApiFailure } from "./api";
 import Knowledge, { sourceModules } from "./Knowledge";
 import MemoryLab from "./MemoryLab";
 import Quiz from "./Quiz";
+import BookLink from "./BookLink";
 import Timeline from "./Timeline";
 import { formatTimestamp, statusLabel } from "./format";
 import type {
   ApiOperation, AuditEvent, Episode, PolicyInfo, RecallHit, RecallResult, Session, TimelineResponse, WriteResult,
 } from "./types";
 
-const knowledgePages = ["About this Project", "Code Explained", "Tools & Frameworks", "Term Glossary", "API Explorer"];
+const knowledgePages = ["About this Project", "From the Book", "Code Explained", "Tools & Frameworks", "Term Glossary", "API Explorer"];
 const workspacePages = ["Episode Timeline", "Memory Lab", "Audit Trail"];
 const quizPage = "Check My Understanding";
 
@@ -220,6 +221,7 @@ export default function App() {
             {audit.length === 0 && !auditNote && <div className="empty"><p>No audit events yet.</p></div>}
           </div>
         </section>}
+        {page === "From the Book" && <BookLink />}
         {page === quizPage && <Quiz />}
         {page === "API Explorer" && <section className="fade-in">
           <div className="page-title"><div><span className="eyebrow">VERSIONED CONTRACTS / OPENAPI 3.1</span><h1>API Explorer</h1>
@@ -231,7 +233,7 @@ export default function App() {
           <button className="primary" onClick={() => setSwagger(!swagger)}>{swagger ? "Hide" : "Show"} interactive Swagger <ArrowDown size={15} /></button>
           {swagger && <iframe className="swagger-frame" title="Interactive Swagger API documentation" src="/docs" />}
         </section>}
-        {knowledgePages.filter((label) => label !== "API Explorer").includes(page) && <Knowledge
+        {knowledgePages.filter((label) => label !== "API Explorer" && label !== "From the Book").includes(page) && <Knowledge
           page={page} module={module} setModule={setModule} source={source} sourceError={sourceError} />}
         {!knowledgePages.includes(page) && !workspacePages.includes(page) && page !== quizPage && <div className="empty"><Braces size={20} /><p>Choose a page from the menu.</p></div>}
       </main>
