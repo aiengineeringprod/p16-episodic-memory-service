@@ -1,5 +1,32 @@
 # Verification report
 
+## Current fixture container release (2026-12-06)
+
+[Source-matched report](../../../quality/ci-checks/p16-browser-release/results.json):
+**113 backend / 12 frontend / 3 browser tests passed, zero skipped**.
+Compose configuration, runtime/test image builds, readiness, OpenAPI/Swagger,
+browser scenarios and cleanup passed. Twelve fresh README-linked screenshots
+are persisted in `docs/screenshots/`.
+
+Browser checks exercise writing/recalling an episode, the complete ordered
+navigation and seven-answer quiz grading. The existing screenshot harness runs
+as a required suite hook, validates seed API responses, demonstrates an embedding
+failure and recovery, and requires mobile horizontal overflow to be at most 1px.
+Its errors fail the browser gate; it is not counted as an additional test.
+`P16_API_KEY` is the canonical process credential; `P16_E2E_KEY` remains an alias.
+
+Repeat from this project:
+
+```bash
+python3 .github/scripts/compose_ci.py --project-id p16 --browser
+```
+
+This was an isolated working-tree fixture run, not hosted Actions, a clean-checkout
+release, live Azure verification or independent acceptance. Existing databases
+were untouched; the temporary stack and volumes were removed.
+
+## Historical native verification
+
 Verification date: 2026-12-03, local macOS workstation. Runs were native, not containerised.
 
 ## Environment and deviations
